@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  GM
+  PLAYER
+}
+
+enum VisibilityType {
+  GM_ONLY
+  PARTY
+  SPECIFIC_PLAYERS
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(PLAYER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sectionAccess SectionPlayerAccess[]
+  inviteCode    InviteCode?           @relation("UsedByUser")
+}
+
+model Page {
+  id        String   @id @default(cuid())
+  title     String
+  typeTag   String?
+  parentId  String?
+  parent    Page?    @relation("PageHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Page[]   @relation("PageHierarchy")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sections Section[]
+
+  @@index([parentId])
+  @@index([sortOrder])
+}
+
+model Section {
+  id         String         @id @default(cuid())
+  pageId     String
+  page       Page           @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  sortOrder  Int            @default(0)
+  heading    String?
+  content    Json
+  visibility VisibilityType @default(GM_ONLY)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  playerAccess SectionPlayerAccess[]
+
+  @@index([pageId, sortOrder])
+}
+
+model SectionPlayerAccess {
+  id        String  @id @default(cuid())
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, userId])
+  @@index([userId])
+}
+
+model InviteCode {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  usedById  String?   @unique
+  usedBy    User?     @relation("UsedByUser", fields: [usedById], references: [id])
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
+}
